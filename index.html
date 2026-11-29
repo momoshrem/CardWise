@@ -1230,8 +1230,10 @@ function paidInfo(back = 0) {
   const d0 = new Date(last[0], last[1] - 1 - back, 1), y = d0.getFullYear(), m = d0.getMonth() + 1;
   const k = y + '-' + String(m).padStart(2, '0');
   const label = k === CKf() ? 'Paid this month' : 'Paid in ' + new Date(y, m - 1, 1).toLocaleDateString('en-US', y === CUR.y ? { month: 'long' } : { month: 'long', year: 'numeric' });
-  /* the total and the bar both use paid minus Zelle in; biggest card first */
-  const segs = netSegs(k).filter(x => x.v > 0).sort((a, b) => b.v - a.v);
+  /* the total is paid minus Zelle in; the bar is split by what was paid on each card, so a card still shows its color
+     when its Zelle in is more than its payments. Biggest card first. */
+  const segs = S.cards.map(c => ({ id: c.id, c: cCol(c.id), v: sum(pays.filter(p => p.card === c.id && inM(p, k))) }))
+    .filter(x => x.v > 0).sort((a, b) => b.v - a.v);
   return { label, total: sum(pays.filter(p => inM(p, k))) - sum(zs.filter(p => inM(p, k))), segs };
 }
 /* whole percent, but never a misleading 100% or 0%: 99.6% and <1% */
@@ -2044,6 +2046,8 @@ const netOf = (id, pred) => sum(live().filter(p => p.card === id && pred(p))) - 
 const sgn = v => mf(Math.abs(v));   /* no minus signs: a card below zero (more Zelle in than paid) shows in green */
 /* one month of bars, one segment per card; a card below zero draws no bar but still counts in the total */
 function netSegs(kk) { return S.cards.map(c => ({ id: c.id, c: cCol(c.id), v: netOf(c.id, p => inM(p, kk)) })); }
+/* the same month split by what was paid on each card (before Zelle in), so a card keeps its color when its Zelle in is bigger */
+function paidSegs(kk) { return S.cards.map(c => ({ id: c.id, c: cCol(c.id), v: sum(live().filter(p => p.card === c.id && inM(p, kk))) })); }
 
 /* one row in the By card list, like Home: what was paid on the card, and a green "Zelle in" line under it */
 function payRow(c, P, Z, sub0) {
@@ -2073,7 +2077,7 @@ function refreshPay() {
     return payRow(r.c, r.P, r.Z, last ? 'Last paid ' + dShort(last.date) : 'No payments');
   }).join('') : '<div class="empty">Add a card first.</div>';
   /* Month view: no bar chart (Year is where you browse months); a thin bar split by card, like Home */
-  const segs = netSegs(selA).filter(x => x.v > 0), st = segs.reduce((a, x) => a + x.v, 0), sp = $('#psplit');
+  const segs = paidSegs(selA).filter(x => x.v > 0).sort((a, b) => b.v - a.v), st = segs.reduce((a, x) => a + x.v, 0), sp = $('#psplit');
   sp.hidden = !(st > 0); sp.innerHTML = st > 0 ? segs.map(x => `<i style="width:${(x.v / st * 100).toFixed(2)}%;background:${x.c}"></i>`).join('') : '';
   if (curPay && $('#pdetail').classList.contains('on')) openPayDetail(curPay);
 }
@@ -2097,13 +2101,13 @@ function refreshYear() {
   $('#pof').textContent = avgTxt;
   $('#pback').hidden = true; $('#pcs').textContent = 'By card \u00b7 ' + y;
   /* twelve bars; tap one to open that month */
-  const months = Array.from({ length: 12 }, (_, m) => mk(y, m)), all12 = months.map(netSegs), segs = all12.map(a => a.filter(x => x.v > 0));
+  const months = Array.from({ length: 12 }, (_, m) => mk(y, m)), all12 = months.map(netSegs), paid12 = months.map(paidSegs), segs = paid12.map(a => a.filter(x => x.v > 0));
   const mx = Math.max(1, ...segs.map(s => s.reduce((a, x) => a + x.v, 0)));
   $('#psplit').hidden = true;
   const yc = $('#pyear'), pick = months.includes(selYM) ? selYM : null; yc.hidden = false;
   yc.innerHTML = months.map((k, m) => {
-    const fut = y > CUR.y || (y === CUR.y && m > CUR.m), v = all12[m].reduce((a, x) => a + x.v, 0);
-    return `<button class="yc${v > 0 ? ' has' : ''}${fut ? ' f' : ''}${k === CKf() ? ' now' : ''}${k === pick ? ' pick' : ''}" type="button" data-k="${k}"${fut ? ' disabled' : ''} aria-pressed="${k === pick}" aria-label="${mLong(y, m)}: ${sgn(v)}"><span class="yb">${segs[m].map(x => `<i style="height:${(x.v / mx * 120).toFixed(1)}px;background:${x.c}"></i>`).join('')}</span><small>${mAbbr(m).charAt(0)}</small></button>`;
+    const fut = y > CUR.y || (y === CUR.y && m > CUR.m), v = all12[m].reduce((a, x) => a + x.v, 0), gv = paid12[m].reduce((a, x) => a + x.v, 0);
+    return `<button class="yc${gv > 0 ? ' has' : ''}${fut ? ' f' : ''}${k === CKf() ? ' now' : ''}${k === pick ? ' pick' : ''}" type="button" data-k="${k}"${fut ? ' disabled' : ''} aria-pressed="${k === pick}" aria-label="${mLong(y, m)}: ${sgn(v)}"><span class="yb">${segs[m].map(x => `<i style="height:${(x.v / mx * 120).toFixed(1)}px;background:${x.c}"></i>`).join('')}</span><small>${mAbbr(m).charAt(0)}</small></button>`;
   }).join('');
   yc.classList.toggle('picking', !!pick);
   /* By card: the whole year, or just the month picked on the chart */
