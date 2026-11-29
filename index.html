@@ -2310,9 +2310,7 @@ function refreshSetSub() {
   const el = $('#setSub'); if (el) el.textContent = !Sync.connected() ? 'Data is saved on this device only' : (Sync.cur.text === 'Synced' && Sync.lastOk ? 'Last synced ' + agoTxt(Sync.lastOk) : 'Connected to your GitHub gist');
   const ss = $('#setSync .lab'); if (ss) ss.textContent = syncSummary();
 }
-/* phones that set up reminders register themselves, so that is the count we know */
-const phonesTxt = () => { const n = (S.devices || []).length; return n ? n + (n === 1 ? ' phone' : ' phones') : ''; };
-const syncSummary = () => Sync.connected() ? ['Connected', phonesTxt()].filter(Boolean).join(' \u00b7 ') : 'Not connected';
+const syncSummary = () => Sync.connected() ? 'Connected' : 'Not connected';
 
 /* used on the Sync page for its status row */
 const setRow = (col, ic, name, sub, right) => `<div class="row"><div class="ic" style="color:${col}">${svg(ic, 19)}</div><div class="rm"><div class="val">${name}</div>${sub ? `<div class="lab"${right === 1 ? ' id="setSub"' : ''}>${sub}</div>` : ''}</div>${right === 1 ? '<div class="rr"><div class="v sync-v syncT"></div></div>' : svg(IC.right, 18)}</div>`;
@@ -2369,10 +2367,8 @@ function renderSettings(page) {
 
 function renderSyncPage(host) {
   const connected = Sync.connected();
-  const devs = S.devices || [], phone = '<rect x="7" y="2.5" width="10" height="19" rx="2.5"/><path d="M11 18.5h2"/>';
-  const names = devs.map(d => esc(d.label || 'Phone') + (d.id === devId() ? ' (this phone)' : '')).join(' \u00b7 ');
   host.innerHTML = `<div class="nav"><button class="lk" id="setBack">${svg(IC.back)}Settings</button></div><h1 class="vt vt2">Sync</h1>
-  <div class="panel sp">${setRow('#00c805', SET_IC.sync, 'Status', ' ', 1)}${connected && devs.length ? `<div class="row"><div class="ic" style="color:#0094ff">${svg(phone, 19)}</div><div class="rm"><div class="val">${phonesTxt()}</div><div class="lab">${names}</div></div></div>` : ''}</div>
+  <div class="panel sp">${setRow('#00c805', SET_IC.sync, 'Status', ' ', 1)}</div>
   <p class="snote">One private GitHub gist holds everything: expenses, cards and payments. Connect once and every tab stays in sync across your devices. Create a token at
   <a href="https://github.com/settings/tokens/new?scopes=gist&description=CardWise" target="_blank" rel="noopener">github.com/settings/tokens</a> with the <b>gist</b> permission.</p>
   <label for="st">GitHub token</label>
