@@ -2459,20 +2459,30 @@ function renderSyncPage(host) {
   <div class="panel sp">${setRow('#00c805', SET_IC.sync, 'Status', ' ', 1)}</div>
   ${connected ? '<button class="btn s" id="snow" type="button">Sync now</button><p class="stat" id="snst" role="status"></p>' : ''}
   <div class="panel sp">${connected ? qrRow('sqrShow', '#0094ff', SET_IC.qr, 'Show QR code', 'Set up another phone') : ''}${qrRow('sqrScan', '#9d4edd', SET_IC.cam, 'Scan QR code', 'Connect this phone from another one')}</div>
+  <div class="panel sp"><button class="row rowb" id="sadvb" type="button" aria-expanded="${!connected}" aria-controls="sadv"><div class="ic" style="color:var(--sub)"><svg viewBox="0 0 24 24" width="19" height="19" fill="currentColor" aria-hidden="true"><path d="M12 .297c-6.63 0-12 5.373-12 12 0 5.303 3.438 9.8 8.205 11.385.6.113.82-.258.82-.577 0-.285-.01-1.04-.015-2.04-3.338.724-4.042-1.61-4.042-1.61C4.422 18.07 3.633 17.7 3.633 17.7c-1.087-.744.084-.729.084-.729 1.205.084 1.838 1.236 1.838 1.236 1.07 1.835 2.809 1.305 3.495.998.108-.776.417-1.305.76-1.605-2.665-.3-5.466-1.332-5.466-5.93 0-1.31.465-2.38 1.235-3.22-.135-.303-.54-1.523.105-3.176 0 0 1.005-.322 3.3 1.23.96-.267 1.98-.399 3-.405 1.02.006 2.04.138 3 .405 2.28-1.552 3.285-1.23 3.285-1.23.645 1.653.24 2.873.12 3.176.765.84 1.23 1.91 1.23 3.22 0 4.61-2.805 5.625-5.475 5.92.42.36.81 1.096.81 2.22 0 1.606-.015 2.896-.015 3.286 0 .315.21.69.825.57C20.565 22.092 24 17.592 24 12.297c0-6.627-5.373-12-12-12"/></svg></div><div class="rm"><div class="val">Advanced</div></div><span id="sadvc">${svg(connected ? '<path d="M6 9l6 6 6-6"/>' : '<path d="M6 15l6-6 6 6"/>', 18)}</span></button></div>
+  <div id="sadv"${connected ? ' hidden' : ''}>
   <p class="snote">One private GitHub gist holds everything: expenses, cards and payments. Connect once and every tab stays in sync across your devices. Create a token at
   <a href="https://github.com/settings/tokens/new?scopes=gist&description=CardWise" target="_blank" rel="noopener">github.com/settings/tokens</a> with the <b>gist</b> permission.</p>
   <label for="st">GitHub token</label>
-  <input id="st" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="ghp_..." value="${esc(Sync.token())}">
+  <div class="cprow"><input id="st" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="ghp_..." value="${esc(Sync.token())}"><button class="btn s mini" id="stcp" type="button">Copy</button></div>
   <label for="sg">Gist ID <span style="color:var(--mut)">(leave blank the first time)</span></label>
   <div class="cprow"><input id="sg" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="created for you on connect" value="${esc(Sync.gist())}"><button class="btn s mini" id="scp" type="button">Copy</button></div>
   <p class="stat" id="sstat" role="status"></p>
   <button class="btn" id="sc" type="button">${connected ? 'Save and reconnect' : 'Save and connect'}</button>
+  </div>
   ${connected ? '<button class="btn d" id="sdis" type="button">Disconnect this device</button>' : ''}`;
   const stat = (t, c) => { $('#sstat').textContent = t; $('#sstat').className = 'stat' + (c ? ' ' + c : ''); };
   if (connected) stat('Connected. Use the same token and Gist ID on your other devices.', 'ok');
-  $('#scp').onclick = async () => {
-    const v = $('#sg').value.trim(); if (!v) return;
-    try { await navigator.clipboard.writeText(v); $('#scp').textContent = 'Copied'; setTimeout(() => { const x = $('#scp'); if (x) x.textContent = 'Copy'; }, 1500); } catch (e) {}
+  const copyFrom = (btn, inp) => async () => {
+    const v = $(inp).value.trim(); if (!v) return;
+    try { await navigator.clipboard.writeText(v); $(btn).textContent = 'Copied'; setTimeout(() => { const x = $(btn); if (x) x.textContent = 'Copy'; }, 1500); } catch (e) {}
+  };
+  $('#scp').onclick = copyFrom('#scp', '#sg');
+  $('#stcp').onclick = copyFrom('#stcp', '#st');
+  $('#sadvb').onclick = () => {
+    const box = $('#sadv'), open = box.hidden;
+    box.hidden = !open; $('#sadvb').setAttribute('aria-expanded', open);
+    $('#sadvc').innerHTML = svg(open ? '<path d="M6 15l6-6 6 6"/>' : '<path d="M6 9l6 6 6-6"/>', 18);
   };
   $('#sc').onclick = async () => {
     const token = $('#st').value.trim(), gist = $('#sg').value.trim();
