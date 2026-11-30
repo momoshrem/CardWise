@@ -3,6 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="build" content="2026-11-30.1">
 <title>CardWise</title>
 <link rel="manifest" href="manifest.json">
 <meta name="theme-color" content="#0e1e24">
@@ -2376,6 +2377,18 @@ function renderSettings(page) {
   $('#settings').scrollTop = 0;
 }
 
+/* Sync now also looks for a newer version of the app and reloads into it */
+async function checkAppUpdate() {
+  try {
+    const mine = (document.querySelector('meta[name="build"]') || {}).content;
+    if (!mine || !navigator.onLine) return false;
+    if ('serviceWorker' in navigator) { const g = await navigator.serviceWorker.getRegistration(); if (g) await g.update().catch(() => {}); }
+    const r = await fetch('index.html', { cache: 'no-store' });
+    if (!r.ok) return false;
+    const m = (await r.text()).match(/<meta name="build" content="([^"]*)"/);
+    return !!(m && m[1] !== mine);
+  } catch (e) { return false; }
+}
 /* ---------- Sync QR: show a code on one phone, scan it on another ---------- */
 function qrSvg(text) {
   const q = qrcode(0, 'M'); q.addData(text); q.make();
@@ -2502,7 +2515,14 @@ function renderSyncPage(host) {
     Sync.etag = null;
     const r = await Sync.run();
     b.disabled = false; b.textContent = 'Sync now';
-    if (r === 'ok') { t.className = 'stat ok'; t.textContent = 'Synced just now.'; }
+    if (r === 'ok') {
+      t.className = 'stat ok'; t.textContent = 'Synced just now.';
+      b.disabled = true; b.textContent = 'Checking for updates...';
+      const upd = await checkAppUpdate();
+      b.disabled = false; b.textContent = 'Sync now';
+      if (upd) { t.textContent = 'Synced. New version found, updating...'; setTimeout(() => location.reload(), 900); }
+      else t.textContent = 'Synced just now. The app is up to date.';
+    }
     else if (r === 'busy') { t.textContent = 'Already syncing. Try again in a moment.'; }
     else { t.className = 'stat bad'; t.textContent = r; }
   };

@@ -1,6 +1,6 @@
 /* CardWise service worker: keeps the app working offline.
    Your data lives in the browser and in your private gist, never in this cache. */
-const VERSION = 'et-v17';
+const VERSION = 'et-v18';
 const SHELL = ['./', 'index.html', 'manifest.json', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/apple-touch-icon.png'];
 
 self.addEventListener('install', e => {
@@ -19,9 +19,9 @@ self.addEventListener('fetch', e => {
   const url = new URL(req.url);
   if (url.origin !== location.origin) return; /* GitHub API calls go straight to the network */
   /* pages: try the network first so updates arrive, fall back to the saved copy offline */
-  if (req.mode === 'navigate') {
+  if (req.mode === 'navigate' || /\/(index\.html)?$/.test(url.pathname)) {
     e.respondWith(
-      fetch(req).then(res => { const copy = res.clone(); caches.open(VERSION).then(c => c.put('index.html', copy)); return res; })
+      fetch(req).then(res => { if (res.ok) { const copy = res.clone(); caches.open(VERSION).then(c => c.put('index.html', copy)); } return res; })
         .catch(() => caches.match('index.html').then(r => r || caches.match('./')))
     );
     return;
