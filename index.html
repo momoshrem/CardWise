@@ -862,7 +862,7 @@ const Sync = {
       S.security = { pin: rx.security.pin.slice(0, 40), updatedAt: +rx.security.updatedAt };
     }
     if (rx.reminders && typeof rx.reminders === 'object' && (+rx.reminders.updatedAt || 0) > (S.reminders.updatedAt || 0)) S.reminders = remFrom(rx.reminders);
-    if (Array.isArray(rx.devices)) S.devices = devFrom(mergeList(S.devices, devFrom(rx.devices), {}, {}).items);
+    if (Array.isArray(rx.devices)) S.devices = devFrom(mergeList(S.devices, devFrom(rx.devices), S.deleted.expenses, {}).items);
     const c = mergeList(S.cards, rc.cards, S.deleted.cards, rc.deleted);
     S.cards = c.items; S.deleted.cards = c.tombs; sortCards();
     const p = mergeList(S.payments, rp.payments, S.deleted.payments, rp.deleted);
@@ -2469,6 +2469,7 @@ function renderSyncPage(host) {
   <div class="cprow"><input id="sg" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="created for you on connect" value="${esc(Sync.gist())}"><button class="btn s mini" id="scp" type="button">Copy</button></div>
   <p class="stat" id="sstat" role="status"></p>
   <button class="btn" id="sc" type="button">${connected ? 'Save and reconnect' : 'Save and connect'}</button>
+  ${connected ? '<button class="btn s" id="sphx" type="button">Remove other phones</button>' : ''}
   </div>
   ${connected ? '<button class="btn d" id="sdis" type="button">Disconnect this device</button>' : ''}`;
   const stat = (t, c) => { $('#sstat').textContent = t; $('#sstat').className = 'stat' + (c ? ' ' + c : ''); };
@@ -2510,6 +2511,17 @@ function renderSyncPage(host) {
     if (await confirmDlg('Anyone who scans this code can see and change your data. Only show it to your own phone.', 'Show code')) showSyncQR();
   };
   $('#sqrScan').onclick = scanSyncQR;
+  if ($('#sphx')) $('#sphx').onclick = async () => {
+    const me = devId(), others = (S.devices || []).filter(d => d.id !== me);
+    if (!others.length) { stat('No other phones to remove.', ''); return; }
+    const n = others.length === 1 ? '1 other phone' : others.length + ' other phones';
+    if (!await confirmDlg('Remove ' + n + '? They stop getting reminders until reminders are turned on again on each one.', 'Remove')) return;
+    const t = nowTs();
+    others.forEach(d => { S.deleted.expenses[d.id] = t; });   /* a removal marker, so the phone does not come back when another phone syncs */
+    S.devices = S.devices.filter(d => d.id === me);
+    commit('expenses');
+    stat('Removed ' + n + '.', 'ok');
+  };
   if ($('#sdis')) $('#sdis').onclick = async () => {
     if (await confirmDlg('Disconnect this device? Your data stays on the device but stops syncing.', 'Disconnect')) { Sync.disconnect(); renderSettings('sync'); }
   };
