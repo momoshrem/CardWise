@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="build" content="26.11.29.3">
+<meta name="build" content="26.11.29.4">
 <title>CardWise</title>
 <link rel="manifest" href="manifest.json">
 <meta name="theme-color" content="#0e1e24">
@@ -118,7 +118,7 @@ input[type=file]{height:auto;padding:9px;font-size:14px;color:var(--sub)}
 .cprow{display:flex;gap:8px;margin-bottom:12px}.cprow input{margin:0;flex:1}
 .stat{min-height:1.2em;font-size:12px;margin:0 0 12px}
 .stat.ok{color:var(--g)}.stat.bad{color:#f87171}
-#snst:empty{display:none}#settings #snow{margin:0 0 12px}#settings #snst{margin:-4px 2px 12px}.qrbox{background:#fff;border-radius:16px;padding:10px;width:240px;height:240px;margin:0 auto 14px}.qrbox svg{display:block;width:100%;height:100%}
+#snst:empty{display:none}#settings #snow{margin:0 0 12px}#settings #snst{margin:-4px 2px 8px;text-align:center}.slast{text-align:center;font-size:13px;color:var(--sub);margin:0 0 14px}.slast.bad{color:#f87171}.qrbox{background:#fff;border-radius:16px;padding:10px;width:240px;height:240px;margin:0 auto 14px}.qrbox svg{display:block;width:100%;height:100%}
 .scanbox{position:relative;background:#000;border-radius:16px;overflow:hidden;aspect-ratio:1;margin-bottom:12px}.scanbox video{width:100%;height:100%;object-fit:cover;display:block}.scanbox:after{content:"";position:absolute;inset:18%;border:2px solid rgba(255,255,255,.85);border-radius:14px;pointer-events:none}
 .qrnote{font-size:13px;color:var(--sub);text-align:center;line-height:1.45;margin:0 0 14px}
 .card.big.ph{padding:0;aspect-ratio:auto;border-top:0;width:fit-content}.card.big.ph img{max-width:100%;max-height:230px;width:auto;display:block;border-radius:16px}.card.big.ph .nm{position:absolute;left:16px;top:14px}
@@ -831,7 +831,7 @@ const Sync = {
     $$('.syncT').forEach(x => { x.textContent = text; });
     $$('.sync-v').forEach(x => { x.classList.remove('w', 'e'); if (cls) x.classList.add(cls); });
     $$('.av').forEach(x => { x.classList.remove('w', 'e'); if (cls) x.classList.add(cls); });
-    paintAvatars(); refreshSetSub();
+    paintAvatars(); refreshSetSub(); paintSyncLine();
   },
   headers() {
     return { Accept: 'application/vnd.github+json', Authorization: 'Bearer ' + this.token(), 'Content-Type': 'application/json' };
@@ -2304,6 +2304,7 @@ const SET_IC = {
   table: '<rect x="4" y="4" width="16" height="16" rx="2"/><path d="M4 10h16M4 15h16M10 4v16"/>',
   restore: '<path d="M12 20V9M7 13l5-5 5 5M5 4h14"/>',
   undo: '<path d="M9 14L4 9l5-5"/><path d="M4 9h10a6 6 0 010 12h-3"/>',
+  phone: '<rect x="7" y="2.5" width="10" height="19" rx="2.5"/><path d="M11 18.5h2"/>',
   qr: '<rect x="4" y="4" width="6" height="6" rx="1"/><rect x="14" y="4" width="6" height="6" rx="1"/><rect x="4" y="14" width="6" height="6" rx="1"/><path d="M14 14h3v3M20 14v.01M14 20h.01M17 20h3v-3"/>',
   cam: '<path d="M4 8a2 2 0 012-2h1.5l1.2-2h6.6l1.2 2H18a2 2 0 012 2v9a2 2 0 01-2 2H6a2 2 0 01-2-2z"/><circle cx="12" cy="13" r="3.5"/>',
   bell: '<path d="M6 8a6 6 0 0112 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 003.4 0"/>'
@@ -2318,6 +2319,20 @@ function paintAvatars() {
   $$('.hav').forEach(a => a.setAttribute('aria-label', (n ? n + '. ' : '') + 'Sync status: ' + st + '. Open settings'));
 }
 const agoTxt = t => { const m = Math.floor((Date.now() - t) / 60000); return m < 1 ? 'just now' : m < 60 ? m + (m === 1 ? ' minute ago' : ' minutes ago') : Math.floor(m / 60) + (m < 120 ? ' hour ago' : ' hours ago'); };
+/* the small line on the Sync screen: last synced time, or what is wrong, in red */
+function paintSyncLine() {
+  const el = $('#slast'); if (!el) return;
+  let t, bad = false;
+  if (!Sync.connected()) { t = 'Not connected'; bad = true; }
+  else {
+    const c = Sync.cur || {}, ago = Sync.lastOk ? 'last synced ' + agoTxt(Sync.lastOk) : '';
+    if (c.text === 'Synced') t = Sync.lastOk ? 'Last synced ' + agoTxt(Sync.lastOk) : 'Synced';
+    else if (c.text === 'Syncing') t = 'Syncing...';
+    else if (c.text === 'Not connected' || !c.text) t = 'Not synced yet';
+    else { bad = true; const lead = c.text === 'Not saved' ? 'Not synced' : c.text; t = ago ? lead + ' \u00b7 ' + ago : lead; }
+  }
+  el.textContent = t; el.className = 'slast' + (bad ? ' bad' : '');
+}
 function refreshSetSub() {
   const el = $('#setSub'); if (el) el.textContent = !Sync.connected() ? 'Data is saved on this device only' : (Sync.cur.text === 'Synced' && Sync.lastOk ? 'Last synced ' + agoTxt(Sync.lastOk) : 'Connected to your GitHub gist');
   const ss = $('#setSync .lab'); if (ss) ss.textContent = syncSummary();
@@ -2334,6 +2349,8 @@ function renderSettings(page) {
     edDecorate();
   } else if (page === 'sync') {
     renderSyncPage(host);
+  } else if (page === 'syncphone') {
+    renderSyncPhonePage(host);
   } else if (page === 'pin' || page === 'pinrm') {
     renderPinPage(host, page === 'pinrm' ? 'remove' : '');
   } else if (page === 'rem') {
@@ -2373,7 +2390,7 @@ function renderSettings(page) {
   $$('.syncT').forEach(x => { x.textContent = Sync.cur.text; }); $$('.sync-v').forEach(x => { x.classList.remove('w', 'e'); if (Sync.cur.cls) x.classList.add(Sync.cur.cls); });
   refreshSetSub();
   paintAvatars();
-  $('#setBack').onclick = () => { if (page === 'main') closeSettings(); else renderSettings(page === 'restore' ? 'data' : 'main'); };
+  $('#setBack').onclick = () => { if (page === 'main') closeSettings(); else renderSettings(page === 'restore' ? 'data' : page === 'syncphone' ? 'sync' : 'main'); };
   $('#settings').scrollTop = 0;
 }
 
@@ -2465,13 +2482,22 @@ async function scanSyncQR() {
   end();
 }
 
+const qrRowHtml = (id, col, ic, val, lab) => `<button class="row rowb" id="${id}" type="button"><div class="ic" style="color:${col}">${svg(ic, 19)}</div><div class="rm"><div class="val">${val}</div><div class="lab">${lab}</div></div>${svg(IC.right, 18)}</button>`;
+function renderSyncPhonePage(host) {
+  host.innerHTML = `<div class="nav"><button class="lk" id="setBack">${svg(IC.back)}Sync</button></div><h1 class="vt vt2">Set up another phone</h1>
+  <div class="panel sp">${qrRowHtml('sqrShow', '#0094ff', SET_IC.qr, 'Show QR code', 'Set up another phone')}${qrRowHtml('sqrScan', '#9d4edd', SET_IC.cam, 'Scan QR code', 'Connect this phone from another one')}</div>`;
+  $('#sqrShow').onclick = async () => {
+    if (await confirmDlg('Anyone who scans this code can see and change your data. Only show it to your own phone.', 'Show code')) showSyncQR();
+  };
+  $('#sqrScan').onclick = scanSyncQR;
+}
 function renderSyncPage(host) {
   const connected = Sync.connected();
-  const qrRow = (id, col, ic, val, lab) => `<button class="row rowb" id="${id}" type="button"><div class="ic" style="color:${col}">${svg(ic, 19)}</div><div class="rm"><div class="val">${val}</div><div class="lab">${lab}</div></div>${svg(IC.right, 18)}</button>`;
+  const qrRow = qrRowHtml;
   host.innerHTML = `<div class="nav"><button class="lk" id="setBack">${svg(IC.back)}Settings</button></div><h1 class="vt vt2">Sync</h1>
-  <div class="panel sp">${setRow('#00c805', SET_IC.sync, 'Status', ' ', 1)}</div>
   ${connected ? '<button class="btn s" id="snow" type="button">Sync now</button><p class="stat" id="snst" role="status"></p>' : ''}
-  <div class="panel sp">${connected ? qrRow('sqrShow', '#0094ff', SET_IC.qr, 'Show QR code', 'Set up another phone') : ''}${qrRow('sqrScan', '#9d4edd', SET_IC.cam, 'Scan QR code', 'Connect this phone from another one')}</div>
+  <div class="slast" id="slast"></div>
+  <div class="panel sp">${connected ? qrRow('sphone', '#0094ff', SET_IC.phone, 'Set up another phone', 'Show or scan a QR code') : qrRow('sqrScan', '#9d4edd', SET_IC.cam, 'Scan QR code', 'Connect this phone from another one')}</div>
   <div class="panel sp"><button class="row rowb" id="sadvb" type="button" aria-expanded="${!connected}" aria-controls="sadv"><div class="ic" style="color:var(--sub)"><svg viewBox="0 0 24 24" width="19" height="19" fill="currentColor" aria-hidden="true"><path d="M12 .297c-6.63 0-12 5.373-12 12 0 5.303 3.438 9.8 8.205 11.385.6.113.82-.258.82-.577 0-.285-.01-1.04-.015-2.04-3.338.724-4.042-1.61-4.042-1.61C4.422 18.07 3.633 17.7 3.633 17.7c-1.087-.744.084-.729.084-.729 1.205.084 1.838 1.236 1.838 1.236 1.07 1.835 2.809 1.305 3.495.998.108-.776.417-1.305.76-1.605-2.665-.3-5.466-1.332-5.466-5.93 0-1.31.465-2.38 1.235-3.22-.135-.303-.54-1.523.105-3.176 0 0 1.005-.322 3.3 1.23.96-.267 1.98-.399 3-.405 1.02.006 2.04.138 3 .405 2.28-1.552 3.285-1.23 3.285-1.23.645 1.653.24 2.873.12 3.176.765.84 1.23 1.91 1.23 3.22 0 4.61-2.805 5.625-5.475 5.92.42.36.81 1.096.81 2.22 0 1.606-.015 2.896-.015 3.286 0 .315.21.69.825.57C20.565 22.092 24 17.592 24 12.297c0-6.627-5.373-12-12-12"/></svg></div><div class="rm"><div class="val">Advanced</div></div><span id="sadvc">${svg(connected ? '<path d="M6 9l6 6 6-6"/>' : '<path d="M6 15l6-6 6 6"/>', 18)}</span></button></div>
   <div id="sadv"${connected ? ' hidden' : ''}>
   <p class="snote">One private GitHub gist holds everything: expenses, cards and payments. Connect once and every tab stays in sync across your devices. Create a token at
@@ -2482,8 +2508,9 @@ function renderSyncPage(host) {
   <div class="cprow"><input id="sg" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="created for you on connect" value="${esc(Sync.gist())}"><button class="btn s mini" id="scp" type="button">Copy</button></div>
   <p class="stat" id="sstat" role="status"></p>
   <button class="btn" id="sc" type="button">${connected ? 'Save and reconnect' : 'Save and connect'}</button>
-  </div>
-  ${connected ? '<button class="btn d" id="sdis" type="button">Disconnect this device</button>' : ''}`;
+  ${connected ? '<button class="btn d" id="sdis" type="button">Disconnect this device</button>' : ''}
+  </div>`;
+  paintSyncLine();
   const stat = (t, c) => { $('#sstat').textContent = t; $('#sstat').className = 'stat' + (c ? ' ' + c : ''); };
   if (connected) stat('Connected. Use the same token and Gist ID on your other devices.', 'ok');
   const copyFrom = (btn, inp) => async () => {
@@ -2524,12 +2551,15 @@ function renderSyncPage(host) {
       else t.textContent = 'Synced just now. The app is up to date.';
     }
     else if (r === 'busy') { t.textContent = 'Already syncing. Try again in a moment.'; }
-    else { t.className = 'stat bad'; t.textContent = r; }
+    else {
+      t.className = 'stat bad';
+      t.textContent = r !== 'Could not reach GitHub.' ? r
+        : navigator.onLine === false ? 'You\u2019re offline. Your changes are saved on this phone and will sync when you\u2019re back online.'
+        : 'Could not reach GitHub. Try again in a moment.';
+    }
   };
-  if ($('#sqrShow')) $('#sqrShow').onclick = async () => {
-    if (await confirmDlg('Anyone who scans this code can see and change your data. Only show it to your own phone.', 'Show code')) showSyncQR();
-  };
-  $('#sqrScan').onclick = scanSyncQR;
+  if ($('#sphone')) $('#sphone').onclick = () => renderSettings('syncphone');
+  if ($('#sqrScan')) $('#sqrScan').onclick = scanSyncQR;
   if ($('#sdis')) $('#sdis').onclick = async () => {
     if (await confirmDlg('Disconnect this device? Your data stays on the device but stops syncing.', 'Disconnect')) { Sync.disconnect(); renderSettings('sync'); }
   };
